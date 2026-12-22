@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: "Build and Integration Tests"
+    runs-on: ubuntu-22.04
+    steps:
+      - name: "Checkout project"
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: "Setup F´ toolchain"
+        uses: nasa/fprime-actions/setup@devel
+        with:
+          location: lib/fprime
+      - name: "Build"
+        uses: nasa/fprime-actions/build@devel
+        with:
+          jobs: "4"
+      - name: "Integration Tests"
+        uses: nasa/fprime-actions/run-integration-tests@devel
+        with:
+          gds-working-directory: "."
+          test-working-directory: "MyProject/MyDeployment/test/int"
+          binary: "build-artifacts/Linux/MyProject_MyDeployment/bin/MyProject_MyDeployment"
+          gds-args: "--dictionary build-artifacts/Linux/MyProject_MyDeployment/dict/MyDeploymentTopologyDictionary.json"
+          pytest-args: "--dictionary ${{ github.workspace }}/build-artifacts/Linux/MyProject_MyDeployment/dict/MyDeploymentTopologyDictionary.json"
+      - name: "Archive logs"
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gds-logs
+          path: gds-logs
+          if-no-files-found: ignore
+          retention-days: 5
+
+  unit-tests:
+    name: "Unit Tests"
+    runs-on: ubuntu-22.04
+    steps:
+      - name: "Checkout project"
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: "Setup F´ toolchain"
+        uses: nasa/fprime-actions/setup@devel
+        with:
+          location: lib/fprime
+      - name: "Unit Tests"
+        uses: nasa/fprime-actions/run-unit-tests@devel
+        with:
+          jobs: "4"
