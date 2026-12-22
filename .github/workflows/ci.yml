@@ -62,3 +62,25 @@ jobs:
         uses: nasa/fprime-actions/run-unit-tests@devel
         with:
           jobs: "4"
+
+  cross-compile:
+    name: "Cross-Compile (aarch64-linux)"
+    runs-on: ubuntu-22.04
+    steps:
+      - name: "Checkout project"
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: "Setup F´ toolchain"
+        uses: nasa/fprime-actions/setup@devel
+        with:
+          location: lib/fprime
+      - name: "Setup aarch64-linux toolchain"
+        uses: nasa/fprime-actions/setup-aarch64-toolchain@devel
+        with:
+          toolchain-url: https://developer.arm.com/-/media/Files/downloads/gnu-a/10.2-2020.11/binrel/gcc-arm-10.2-2020.11-x86_64-aarch64-none-linux-gnu.tar.xz
+      - name: "Build"
+        uses: nasa/fprime-actions/build@devel
+        with:
+          target-platform: aarch64-linux
+          jobs: "4"
