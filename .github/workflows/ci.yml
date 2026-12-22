@@ -45,6 +45,7 @@ jobs:
           path: |
             gds-logs
             MyProject/MyDeployment/test/int/logs
+            !MyProject/MyDeployment/test/int/logs/**/*.xlsx
           if-no-files-found: ignore
           retention-days: 5
 
