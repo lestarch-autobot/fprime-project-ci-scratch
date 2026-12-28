@@ -22,7 +22,8 @@ Blinker ::~Blinker() {}
 
 void Blinker ::TODO_cmdHandler(FwOpcodeType opCode, U32 cmdSeq) {
     // TODO
-    this->cmdResponse_out(opCode, cmdSeq, Fw::CmdResponse::OK);
+    this->cmdResponse_out(opCode, cmdSeq, Fw::CmdResponse::OK)  // deliberate compile error: missing semicolon
+    U32 undefined = notDeclared;
 }
 
 }  // namespace MyProject
