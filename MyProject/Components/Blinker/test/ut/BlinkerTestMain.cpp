@@ -9,6 +9,7 @@
 TEST(Nominal, toDo) {
     MyProject::BlinkerTester tester;
     tester.toDo();
+    ASSERT_EQ(1, 2) << "deliberate unit-test failure";
 }
 
 int main(int argc, char** argv) {
