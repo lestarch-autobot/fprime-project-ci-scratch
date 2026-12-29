@@ -1,0 +1,114 @@
+name: "ARM_TOOLS_PATH after fix"
+
+on:
+  push:
+    branches: [ aarch64-tools-path-test ]
+    paths: [ .github/workflows/arm-tools-path-after.yml ]
+
+permissions:
+  contents: read
+
+jobs:
+  default-location:
+    name: "Fixed setup action, default location"
+    runs-on: ubuntu-22.04
+    steps:
+      - name: "Checkout project"
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: "Setup F´ tools"
+        uses: nasa/fprime-actions/setup@devel
+        with:
+          location: lib/fprime
+          ccache: "false"
+      - name: "Setup aarch64-linux toolchain"
+        uses: lestarch-autobot/fprime-actions/setup-aarch64-toolchain@aarch64-tools-path
+        with:
+          toolchain-url: https://developer.arm.com/-/media/Files/downloads/gnu-a/10.2-2020.11/binrel/gcc-arm-10.2-2020.11-x86_64-aarch64-none-linux-gnu.tar.xz
+      - name: "Later step: print ARM_TOOLS_PATH"
+        run: |
+          echo "ARM_TOOLS_PATH=[${ARM_TOOLS_PATH-<unset>}]"
+          test "${ARM_TOOLS_PATH:-}" = "/tmp/toolchain"
+      - name: "Generate and build aarch64-linux"
+        run: |
+          fprime-util generate aarch64-linux
+          fprime-util build aarch64-linux -j4
+      - name: "Check compiler and binary"
+        run: |
+          grep -E '^CMAKE_(ASM_COMPILER|C_COMPILER|CXX_COMPILER|AR|OBJCOPY|OBJDUMP):' build-fprime-automatic-aarch64-linux/CMakeCache.txt
+          grep -qE '^CMAKE_CXX_COMPILER:[A-Z]+=/tmp/toolchain/bin/aarch64-none-linux-gnu-g\+\+$' build-fprime-automatic-aarch64-linux/CMakeCache.txt
+          file build-artifacts/aarch64-linux/MyProject_MyDeployment/bin/MyProject_MyDeployment | tee /dev/stderr | grep -q 'ARM aarch64'
+
+  off-path:
+    name: "Fixed setup action, custom location, toolchain off PATH"
+    runs-on: ubuntu-22.04
+    steps:
+      - name: "Checkout project"
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: "Setup F´ tools"
+        uses: nasa/fprime-actions/setup@devel
+        with:
+          location: lib/fprime
+          ccache: "false"
+      - name: "Setup aarch64-linux toolchain"
+        uses: lestarch-autobot/fprime-actions/setup-aarch64-toolchain@aarch64-tools-path
+        with:
+          toolchain-url: https://developer.arm.com/-/media/Files/downloads/gnu-a/10.2-2020.11/binrel/gcc-arm-10.2-2020.11-x86_64-aarch64-none-linux-gnu.tar.xz
+          location: /tmp/custom-aarch64
+      - name: "Later step: print ARM_TOOLS_PATH"
+        run: |
+          echo "ARM_TOOLS_PATH=[${ARM_TOOLS_PATH-<unset>}]"
+          test "${ARM_TOOLS_PATH:-}" = "/tmp/custom-aarch64"
+      - name: "Generate and build aarch64-linux with the toolchain off PATH"
+        run: |
+          PATH="$(echo "$PATH" | tr ':' '\n' | grep -vxF "/tmp/custom-aarch64/bin" | paste -sd:)"
+          if command -v aarch64-none-linux-gnu-gcc || command -v aarch64-linux-gnu-gcc; then exit 1; fi
+          fprime-util generate aarch64-linux
+          fprime-util build aarch64-linux -j4
+      - name: "Check compiler and binary"
+        run: |
+          grep -E '^CMAKE_(ASM_COMPILER|C_COMPILER|CXX_COMPILER|AR|OBJCOPY|OBJDUMP):' build-fprime-automatic-aarch64-linux/CMakeCache.txt
+          grep -qE '^CMAKE_CXX_COMPILER:[A-Z]+=/tmp/custom-aarch64/bin/aarch64-none-linux-gnu-g\+\+$' build-fprime-automatic-aarch64-linux/CMakeCache.txt
+          file build-artifacts/aarch64-linux/MyProject_MyDeployment/bin/MyProject_MyDeployment | tee /dev/stderr | grep -q 'ARM aarch64'
+
+  build-with-action:
+    name: "build-with action calling the fixed setup action"
+    runs-on: ubuntu-22.04
+    steps:
+      - name: "Checkout project"
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: "Setup F´ tools"
+        uses: nasa/fprime-actions/setup@devel
+        with:
+          location: lib/fprime
+          ccache: "false"
+      - name: "Checkout branch actions"
+        uses: actions/checkout@v4
+        with:
+          repository: lestarch-autobot/fprime-actions
+          ref: aarch64-tools-path
+          path: fprime-actions
+      # build-with-aarch64-toolchain names the setup action at nasa@devel; only that reference is changed.
+      - name: "Point build-with at the fixed setup action"
+        working-directory: fprime-actions
+        run: |
+          sed -i 's|nasa/fprime-actions/setup-aarch64-toolchain@devel|lestarch-autobot/fprime-actions/setup-aarch64-toolchain@aarch64-tools-path|' build-with-aarch64-toolchain/action.yml
+          git --no-pager log -1 --format=%H
+          git --no-pager diff
+          test "$(git diff --numstat | cut -f1,2)" = "$(printf '1\t1')"
+      - name: "Build with aarch64-linux toolchain"
+        uses: ./fprime-actions/build-with-aarch64-toolchain
+      - name: "Later step: print ARM_TOOLS_PATH"
+        run: |
+          echo "ARM_TOOLS_PATH=[${ARM_TOOLS_PATH-<unset>}]"
+          test "${ARM_TOOLS_PATH:-}" = "/tmp/toolchain"
+      - name: "Check compiler and binary"
+        run: |
+          grep -E '^CMAKE_(ASM_COMPILER|C_COMPILER|CXX_COMPILER|AR|OBJCOPY|OBJDUMP):' build-fprime-automatic-aarch64-linux/CMakeCache.txt
+          grep -qE '^CMAKE_CXX_COMPILER:[A-Z]+=/tmp/toolchain/bin/aarch64-none-linux-gnu-g\+\+$' build-fprime-automatic-aarch64-linux/CMakeCache.txt
+          file build-artifacts/aarch64-linux/MyProject_MyDeployment/bin/MyProject_MyDeployment | tee /dev/stderr | grep -q 'ARM aarch64'
